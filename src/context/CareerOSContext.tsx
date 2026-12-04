@@ -18,6 +18,11 @@ import {
   calculateReadinessScore,
   scoreTracksFromAssessment,
 } from '../utils/calculations';
+import {
+  isSafeExternalUrl,
+  safeJsonParse,
+  sanitizeText,
+} from '../utils/security';
 
 const DOMAIN_TRACK_MAP: Record<string, string[]> = {
   Software: [
@@ -217,11 +222,16 @@ interface CareerOSContextValue {
 
 const CareerOSContext = createContext<CareerOSContextValue | null>(null);
 
+function isRecord(value: unknown): value is Partial<CareerOSState> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 function loadInitialState(): CareerOSState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return INITIAL_STATE;
-    const parsed = JSON.parse(raw) as Partial<CareerOSState>;
+    const parsed = safeJsonParse<Partial<CareerOSState> | null>(raw, null, isRecord);
+    if (!parsed) return INITIAL_STATE;
 
     const savedTracksById = new Map(
       (parsed.tracks || []).map((t) => [t.id, t])
@@ -325,6 +335,9 @@ function loadInitialState(): CareerOSState {
   }
 }
 
+/**
+ * Root state provider managing CareerOS persistence, readiness, discovery, and AI agent actions.
+ */
 export const CareerOSProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
@@ -366,13 +379,30 @@ export const CareerOSProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const setGeminiApiKey = (key: string) => {
-    setState((prev) => ({ ...prev, geminiApiKey: key }));
+    setState((prev) => ({ ...prev, geminiApiKey: sanitizeText(key).trim() }));
   };
 
   const updateProfile = (patch: Partial<StudentProfile>) => {
+    const sanitizedPatch: Partial<StudentProfile> = { ...patch };
+    if (typeof sanitizedPatch.name === 'string') {
+      sanitizedPatch.name = sanitizeText(sanitizedPatch.name);
+    }
+    if (typeof sanitizedPatch.headline === 'string') {
+      sanitizedPatch.headline = sanitizeText(sanitizedPatch.headline);
+    }
+    if (typeof sanitizedPatch.customLinkedInBio === 'string') {
+      sanitizedPatch.customLinkedInBio = sanitizeText(
+        sanitizedPatch.customLinkedInBio
+      );
+    }
+    if (typeof sanitizedPatch.tailoredSummary === 'string') {
+      sanitizedPatch.tailoredSummary = sanitizeText(
+        sanitizedPatch.tailoredSummary
+      );
+    }
     setState((prev) => ({
       ...prev,
-      profile: { ...prev.profile, ...patch },
+      profile: { ...prev.profile, ...sanitizedPatch },
     }));
   };
 
@@ -698,7 +728,9 @@ export const CareerOSProvider: React.FC<{ children: React.ReactNode }> = ({
     });
   };
 
-  const markSkillLearned = (skillName: string, targetLevel = 85) => {
+  const markSkillLearned = (rawSkillName: string, targetLevel = 85) => {
+    const skillName = sanitizeText(rawSkillName).trim();
+    if (!skillName) return;
     setState((prev) => {
       const existing = prev.learnedSkills[skillName] || 0;
       const nextLevel = existing >= targetLevel ? 0 : targetLevel;
@@ -800,13 +832,26 @@ export const CareerOSProvider: React.FC<{ children: React.ReactNode }> = ({
       const target = prev.projects.find((p) => p.id === projectId);
       if (!target) return prev;
 
+      const safeGithub =
+        links?.githubUrl !== undefined
+          ? isSafeExternalUrl(links.githubUrl)
+            ? links.githubUrl.trim()
+            : undefined
+          : undefined;
+      const safeLive =
+        links?.liveUrl !== undefined
+          ? isSafeExternalUrl(links.liveUrl)
+            ? links.liveUrl.trim()
+            : undefined
+          : undefined;
+
       const updatedProjects = prev.projects.map((p) =>
         p.id === projectId
           ? {
               ...p,
               status,
-              githubUrl: links?.githubUrl ?? p.githubUrl,
-              liveUrl: links?.liveUrl ?? p.liveUrl,
+              githubUrl: links ? safeGithub : p.githubUrl,
+              liveUrl: links ? safeLive : p.liveUrl,
               completedAt:
                 status === 'completed'
                   ? p.completedAt || new Date().toISOString().slice(0, 10)
@@ -905,6 +950,18 @@ export const CareerOSProvider: React.FC<{ children: React.ReactNode }> = ({
     setState((prev) => {
       const newProj: ProjectItem = {
         ...project,
+        title: sanitizeText(project.title).trim() || 'Custom Project',
+        description: sanitizeText(project.description).trim(),
+        skills: project.skills.map((s) => sanitizeText(s).trim()).filter(Boolean),
+        highlights: project.highlights.map((h) => sanitizeText(h).trim()).filter(Boolean),
+        githubUrl:
+          project.githubUrl && isSafeExternalUrl(project.githubUrl)
+            ? project.githubUrl.trim()
+            : undefined,
+        liveUrl:
+          project.liveUrl && isSafeExternalUrl(project.liveUrl)
+            ? project.liveUrl.trim()
+            : undefined,
         id: uid('proj'),
         roadmapNodeId: '',
       };
@@ -1042,7 +1099,7 @@ export const CareerOSProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const sendAgentMessage = async (prompt: string) => {
-    const clean = prompt.trim();
+    const clean = sanitizeText(prompt).trim();
     if (!clean) return;
 
     const userMsg: AgentMessage = {
@@ -1209,6 +1266,9 @@ export const CareerOSProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 };
 
+/**
+ * Hook for accessing CareerOS state and actions inside CareerOSProvider.
+ */
 export function useCareerOS(): CareerOSContextValue {
   const ctx = useContext(CareerOSContext);
   if (!ctx) {

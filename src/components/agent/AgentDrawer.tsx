@@ -6,10 +6,12 @@ import {
   Play,
   Send,
   Sparkles,
+  X,
   Zap,
 } from 'lucide-react';
 import { useCareerOS } from '../../context/CareerOSContext';
 import { calculateReadinessScore, getActiveTrack } from '../../utils/calculations';
+import { toSafeExternalUrl } from '../../utils/security';
 
 const QUICK_PROMPTS = [
   'Give me a complete roadmap and required skills for Financial Analyst',
@@ -32,13 +34,13 @@ function renderInlineMarkdown(line: string): React.ReactNode[] {
       return (
         <a
           key={idx}
-          href={linkMatch[2]}
+          href={toSafeExternalUrl(linkMatch[2])}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1 font-semibold text-indigo-600 dark:text-indigo-400 underline decoration-indigo-400/50 hover:text-indigo-500 break-words"
         >
           <span>{linkMatch[1]}</span>
-          <ExternalLink className="w-2.5 h-2.5 inline shrink-0" />
+          <ExternalLink className="w-2.5 h-2.5 inline shrink-0" aria-hidden="true" />
         </a>
       );
     }
@@ -47,7 +49,7 @@ function renderInlineMarkdown(line: string): React.ReactNode[] {
       return (
         <a
           key={idx}
-          href={part}
+          href={toSafeExternalUrl(part)}
           target="_blank"
           rel="noopener noreferrer"
           className="text-indigo-600 dark:text-indigo-400 underline break-all hover:text-indigo-500"
@@ -141,6 +143,7 @@ export const AgentDrawer: React.FC = () => {
   const {
     state,
     isAgentThinking,
+    toggleAgentDrawer,
     sendAgentMessage,
     executeAgentAction,
   } = useCareerOS();
@@ -151,6 +154,17 @@ export const AgentDrawer: React.FC = () => {
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [state.agentMessages, isAgentThinking]);
+
+  useEffect(() => {
+    if (!state.agentOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        toggleAgentDrawer();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [state.agentOpen, toggleAgentDrawer]);
 
   if (!state.agentOpen) return null;
 
@@ -166,19 +180,27 @@ export const AgentDrawer: React.FC = () => {
   };
 
   return (
-    <aside className="no-print w-full sm:w-80 2xl:w-96 shrink-0 border-l border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#0C111D] flex flex-col h-full">
+    <aside
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="agent-drawer-title"
+      className="no-print w-full sm:w-80 2xl:w-96 shrink-0 border-l border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#0C111D] flex flex-col h-full"
+    >
       {/* Drawer Header */}
       <div className="h-16 px-4 border-b border-slate-200 dark:border-slate-800/90 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-sm shadow-indigo-500/30">
-            <Bot className="w-4 h-4" />
+            <Bot className="w-4 h-4" aria-hidden="true" />
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <h2 className="font-display font-bold text-sm text-slate-900 dark:text-white">
+              <h2
+                id="agent-drawer-title"
+                className="font-display font-bold text-sm text-slate-900 dark:text-white"
+              >
                 AI Career Agent
               </h2>
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Module 08 · Tech &amp; Non-Tech Copilot
@@ -186,9 +208,19 @@ export const AgentDrawer: React.FC = () => {
           </div>
         </div>
 
-        <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
-          {state.geminiApiKey.trim() ? 'Gemini Live' : 'OS Demo AI'}
-        </span>
+        <div className="flex items-center gap-1.5">
+          <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+            {state.geminiApiKey.trim() ? 'Gemini Live' : 'OS Demo AI'}
+          </span>
+          <button
+            type="button"
+            onClick={toggleAgentDrawer}
+            aria-label="Close AI Career Agent"
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* Live Context Strip */}
@@ -286,6 +318,7 @@ export const AgentDrawer: React.FC = () => {
 
         <form onSubmit={handleSend} className="flex items-center gap-2">
           <input
+            aria-label="Ask AI Career Agent"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask about any Tech or Non-Tech role..."

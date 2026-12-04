@@ -1,3 +1,4 @@
+/** Navigation identifier for CareerOS application modules. */
 export type ModuleId =
   | 'discover'
   | 'roadmap'
@@ -7,13 +8,16 @@ export type ModuleId =
   | 'identity'
   | 'jobs';
 
+/** Self-assessed proficiency tier for a skill in the student's inventory. */
 export type SkillProficiencyLevel = 'Beginner' | 'Intermediate' | 'Advanced';
 
+/** Single skill entry tracked in the student profile. */
 export interface SkillInventoryItem {
   name: string;
   level: SkillProficiencyLevel;
 }
 
+/** Multi-dimensional career aptitude vector derived from discovery scenarios. */
 export interface InterestScores {
   analytical: number;
   creative: number;
@@ -23,6 +27,7 @@ export interface InterestScores {
   handsOnSystems: number;
 }
 
+/** Student profile, preferences, and discovery baseline stored in CareerOS state. */
 export interface StudentProfile {
   name: string;
   year: string;
@@ -81,6 +86,7 @@ export interface RoleVideoGuide {
   isLiveResult?: boolean;
 }
 
+/** Complete career role track definition across Tech, Hybrid, and Non-Tech domains. */
 export interface CareerTrack {
   id: string;
   title: string;
@@ -223,6 +229,7 @@ export interface DiscoveryAssessmentSubmission {
   workStyleTraits: string[];
 }
 
+/** Root persisted state object for the CareerOS workspace. */
 export interface CareerOSState {
   profile: StudentProfile;
   activeModule: ModuleId;

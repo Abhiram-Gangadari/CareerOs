@@ -48,6 +48,7 @@ export const SourceBadge: React.FC<SourceBadgeProps> = ({
           type="button"
           onClick={onRefresh}
           disabled={loading}
+          aria-label="Refresh live data"
           title="Refresh live data"
           className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-indigo-500 disabled:opacity-50 cursor-pointer"
         >

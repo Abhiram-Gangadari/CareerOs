@@ -105,12 +105,15 @@ export const Sidebar: React.FC = () => {
   };
 
   return (
-    <aside className="no-print w-56 2xl:w-64 shrink-0 border-r border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#0C111D] flex flex-col justify-between h-full select-none">
+    <aside
+      aria-label="CareerOS Navigation Sidebar"
+      className="no-print w-56 2xl:w-64 shrink-0 border-r border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#0C111D] flex flex-col justify-between h-full select-none"
+    >
       <div>
         {/* OS Brand */}
         <div className="h-16 px-4 flex items-center gap-3 border-b border-slate-200 dark:border-slate-800/90">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-500 flex items-center justify-center shadow-md shadow-indigo-500/20">
-            <Sparkles className="w-5 h-5 text-white" />
+            <Sparkles className="w-5 h-5 text-white" aria-hidden="true" />
           </div>
           <div>
             <div className="flex items-center gap-1.5">
@@ -128,7 +131,7 @@ export const Sidebar: React.FC = () => {
         </div>
 
         {/* Navigation Modules */}
-        <div className="p-3 space-y-1">
+        <nav aria-label="Core Modules" className="p-3 space-y-1">
           <div className="px-2.5 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
             Core Modules (1–7)
           </div>
@@ -139,7 +142,10 @@ export const Sidebar: React.FC = () => {
             return (
               <button
                 key={item.id}
+                type="button"
                 onClick={() => setActiveModule(item.id)}
+                aria-current={active ? 'page' : undefined}
+                aria-label={`${item.num} ${item.label}: ${item.subtitle}`}
                 className={`w-full group flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-left transition-all cursor-pointer ${
                   active
                     ? 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 shadow-xs ring-1 ring-indigo-500/25'
@@ -153,7 +159,7 @@ export const Sidebar: React.FC = () => {
                       : 'bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-4 h-4" aria-hidden="true" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
@@ -179,7 +185,7 @@ export const Sidebar: React.FC = () => {
               </button>
             );
           })}
-        </div>
+        </nav>
       </div>
 
       {/* Student Profile Footer */}

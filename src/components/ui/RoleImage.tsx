@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Briefcase, Code2, Layers } from 'lucide-react';
 import type { TrackCategory } from '../../types/careeros';
 
@@ -31,11 +31,8 @@ export const RoleImage: React.FC<RoleImageProps> = ({
   scrimClassName = 'bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-slate-950/20',
   children,
 }) => {
-  const [errored, setErrored] = useState(false);
-
-  useEffect(() => {
-    setErrored(false);
-  }, [src]);
+  const [erroredSrc, setErroredSrc] = useState<string | null>(null);
+  const errored = erroredSrc === src;
 
   const FallbackIcon = FALLBACK_ICONS[category];
 
@@ -48,7 +45,7 @@ export const RoleImage: React.FC<RoleImageProps> = ({
           src={src}
           alt={alt}
           loading="lazy"
-          onError={() => setErrored(true)}
+          onError={() => setErroredSrc(src)}
           className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
       ) : (

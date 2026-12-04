@@ -5,6 +5,39 @@ import type {
   JobListing,
 } from '../types/careeros';
 
+/** Component weights used to compute overall Career Readiness (0–100%). */
+export const READINESS_WEIGHTS = {
+  skills: 0.45,
+  roadmap: 0.3,
+  projects: 0.25,
+} as const;
+
+/** Fractional roadmap credit granted for milestones currently in progress. */
+export const IN_PROGRESS_MILESTONE_CREDIT = 0.35;
+
+/** Scoring constants for project readiness and job match evaluation. */
+export const SCORING_CONSTANTS = {
+  projectCompletedPoints: 42,
+  projectInProgressPoints: 16,
+  requiredSkillThreshold: 65,
+  preferredSkillThreshold: 60,
+  jobRequiredWeight: 68,
+  jobPreferredWeight: 12,
+  jobActiveTrackBonus: 8,
+  jobCompletedProjectPoints: 5,
+  jobMaxProjectBonus: 12,
+  minJobMatchScore: 18,
+  maxJobMatchScore: 99,
+  assessmentBaseScore: 62,
+  assessmentMaxScore: 98,
+  assessmentMinScore: 55,
+  assessmentMaxSkillBonus: 8,
+} as const;
+
+/**
+ * Returns the currently selected CareerTrack, falling back to the first track
+ * if `activeTrackId` does not match any catalog entry.
+ */
 export function getActiveTrack(state: CareerOSState): CareerTrack {
   return (
     state.tracks.find((t) => t.id === state.activeTrackId) || state.tracks[0]
@@ -12,7 +45,7 @@ export function getActiveTrack(state: CareerOSState): CareerTrack {
 }
 
 /**
- * Computes overall Career Readiness Score (0-100%) from:
+ * Computes overall Career Readiness Score (0–100%) from:
  * - Track skill coverage & proficiency (45%)
  * - Active track roadmap milestones completed (30%)
  * - Portfolio projects completed & resume-synced (25%)
@@ -32,7 +65,7 @@ export function calculateReadinessScore(state: CareerOSState): {
   for (const req of track.requiredSkills) {
     totalWeight += req.weight;
     const current = state.learnedSkills[req.name] || 0;
-    const ratio = Math.min(1, current / req.targetLevel);
+    const ratio = req.targetLevel > 0 ? Math.min(1, current / req.targetLevel) : 1;
     earnedWeight += ratio * req.weight;
   }
   const skillScore = totalWeight > 0 ? Math.round((earnedWeight / totalWeight) * 100) : 0;
@@ -43,7 +76,11 @@ export function calculateReadinessScore(state: CareerOSState): {
   const inProgressNodes = trackNodes.filter((n) => n.status === 'in_progress').length;
   const roadmapScore =
     trackNodes.length > 0
-      ? Math.round(((completedNodes + inProgressNodes * 0.35) / trackNodes.length) * 100)
+      ? Math.round(
+          ((completedNodes + inProgressNodes * IN_PROGRESS_MILESTONE_CREDIT) /
+            trackNodes.length) *
+            100
+        )
       : 0;
 
   const activeNode =
@@ -58,11 +95,21 @@ export function calculateReadinessScore(state: CareerOSState): {
   const relevantInProgress = state.projects.filter(
     (p) => p.status === 'in_progress' && p.trackIds.includes(track.id)
   ).length;
-  const projectScore = Math.min(100, Math.round(relevantCompleted * 42 + relevantInProgress * 16));
+  const projectScore = Math.min(
+    100,
+    Math.round(
+      relevantCompleted * SCORING_CONSTANTS.projectCompletedPoints +
+        relevantInProgress * SCORING_CONSTANTS.projectInProgressPoints
+    )
+  );
 
   const overall = Math.min(
     100,
-    Math.round(skillScore * 0.45 + roadmapScore * 0.3 + projectScore * 0.25)
+    Math.round(
+      skillScore * READINESS_WEIGHTS.skills +
+        roadmapScore * READINESS_WEIGHTS.roadmap +
+        projectScore * READINESS_WEIGHTS.projects
+    )
   );
 
   return {
@@ -75,8 +122,8 @@ export function calculateReadinessScore(state: CareerOSState): {
 }
 
 /**
- * Calculates live Match Score (0-100%) for a specific job listing
- * based on student's current learned skills, projects, and overall readiness.
+ * Calculates live Match Score (18–99%) for a specific job listing
+ * based on student's current learned skills, completed projects, and overall readiness.
  */
 export function calculateJobMatch(
   job: JobListing,
@@ -93,7 +140,7 @@ export function calculateJobMatch(
 
   for (const skill of job.requiredSkills) {
     const level = state.learnedSkills[skill] || 0;
-    if (level >= 65) {
+    if (level >= SCORING_CONSTANTS.requiredSkillThreshold) {
       matchedRequired.push(skill);
     } else {
       missingRequired.push(skill);
@@ -101,7 +148,7 @@ export function calculateJobMatch(
   }
 
   const matchedPreferred = job.preferredSkills.filter(
-    (skill) => (state.learnedSkills[skill] || 0) >= 60
+    (skill) => (state.learnedSkills[skill] || 0) >= SCORING_CONSTANTS.preferredSkillThreshold
   );
 
   const reqRatio =
@@ -113,12 +160,25 @@ export function calculateJobMatch(
       ? matchedPreferred.length / job.preferredSkills.length
       : 0;
 
-  const trackBonus = job.trackIds.includes(state.activeTrackId) ? 8 : 0;
+  const trackBonus = job.trackIds.includes(state.activeTrackId)
+    ? SCORING_CONSTANTS.jobActiveTrackBonus
+    : 0;
   const completedProjectsCount = state.projects.filter((p) => p.status === 'completed').length;
-  const projectBonus = Math.min(12, completedProjectsCount * 5);
+  const projectBonus = Math.min(
+    SCORING_CONSTANTS.jobMaxProjectBonus,
+    completedProjectsCount * SCORING_CONSTANTS.jobCompletedProjectPoints
+  );
 
-  const raw = Math.round(reqRatio * 68 + prefRatio * 12 + trackBonus + projectBonus);
-  const matchScore = Math.max(18, Math.min(99, raw));
+  const raw = Math.round(
+    reqRatio * SCORING_CONSTANTS.jobRequiredWeight +
+      prefRatio * SCORING_CONSTANTS.jobPreferredWeight +
+      trackBonus +
+      projectBonus
+  );
+  const matchScore = Math.max(
+    SCORING_CONSTANTS.minJobMatchScore,
+    Math.min(SCORING_CONSTANTS.maxJobMatchScore, raw)
+  );
   const readiness = calculateReadinessScore(state).overall;
 
   return {
@@ -131,7 +191,8 @@ export function calculateJobMatch(
 }
 
 /**
- * Re-scores the 3 career tracks based on assessment answers and current skills.
+ * Re-scores career tracks based on assessment answers and current learned skills,
+ * returning a new array sorted descending by matchScore.
  */
 export function scoreTracksFromAssessment(
   answers: AssessmentAnswers,
@@ -140,7 +201,7 @@ export function scoreTracksFromAssessment(
 ): CareerTrack[] {
   return tracks
     .map((track) => {
-      let score = 62;
+      let score = SCORING_CONSTANTS.assessmentBaseScore;
 
       if (track.id === 'frontend-eng') {
         if (answers.codingPreference === 'UI & Design') score += 18;
@@ -162,28 +223,30 @@ export function scoreTracksFromAssessment(
           score += 10;
       }
 
-      // Add skill affinity bonus
       const skillMatches = track.requiredSkills.filter(
-        (s) => (learnedSkills[s.name] || 0) >= 65
+        (s) => (learnedSkills[s.name] || 0) >= SCORING_CONSTANTS.requiredSkillThreshold
       ).length;
-      score += Math.min(8, skillMatches * 2);
+      score += Math.min(SCORING_CONSTANTS.assessmentMaxSkillBonus, skillMatches * 2);
 
       return {
         ...track,
-        matchScore: Math.min(98, Math.max(55, score)),
+        matchScore: Math.min(
+          SCORING_CONSTANTS.assessmentMaxScore,
+          Math.max(SCORING_CONSTANTS.assessmentMinScore, score)
+        ),
       };
     })
     .sort((a, b) => b.matchScore - a.matchScore);
 }
 
 /**
- * Generates an ATS-ready LinkedIn bio synced with Module 2, 3, and 4.
+ * Generates an ATS-ready LinkedIn bio synced with the student's active track, skills, and resume projects.
  */
 export function generateLinkedInBio(state: CareerOSState): string {
   if (state.profile.customLinkedInBio) return state.profile.customLinkedInBio;
   const track = getActiveTrack(state);
   const topSkills = Object.entries(state.learnedSkills)
-    .filter(([, level]) => level >= 65)
+    .filter(([, level]) => level >= SCORING_CONSTANTS.requiredSkillThreshold)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6)
     .map(([name]) => name);

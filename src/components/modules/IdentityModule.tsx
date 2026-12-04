@@ -319,10 +319,14 @@ ${syncedProjects
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+              <label
+                htmlFor="identity-headline"
+                className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1"
+              >
                 Profile Headline
               </label>
               <input
+                id="identity-headline"
                 value={state.profile.headline}
                 onChange={(e) => updateProfile({ headline: e.target.value })}
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
@@ -331,11 +335,15 @@ ${syncedProjects
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <label
+                  htmlFor="identity-bio"
+                  className="text-[11px] font-semibold uppercase tracking-wider text-slate-400"
+                >
                   About / Bio Section
                 </label>
                 {state.profile.customLinkedInBio && (
                   <button
+                    type="button"
                     onClick={() => updateProfile({ customLinkedInBio: undefined })}
                     className="text-[11px] text-indigo-500 hover:underline cursor-pointer"
                   >
@@ -344,6 +352,7 @@ ${syncedProjects
                 )}
               </div>
               <textarea
+                id="identity-bio"
                 rows={8}
                 value={linkedInBio}
                 onChange={(e) =>

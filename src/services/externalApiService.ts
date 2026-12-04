@@ -186,6 +186,10 @@ function escoBaseUrl(): string {
   return import.meta.env.DEV ? '/api/esco' : 'https://ec.europa.eu/esco/api';
 }
 
+/**
+ * Fetch standardized occupation classification and essential skills from the
+ * European Commission ESCO REST API, with 45-minute localStorage caching and fallback.
+ */
 export async function fetchEscoOccupation(
   track: CareerTrack,
   forceRefresh = false
@@ -387,6 +391,10 @@ function scoreLiveJob(
   };
 }
 
+/**
+ * Fetch and match live job/internship listings from Remotive and Arbeitnow APIs
+ * against the active track and student skill set, falling back cleanly offline.
+ */
 export async function fetchLiveJobs(
   track: CareerTrack,
   learnedSkills: Record<string, number>,
@@ -642,6 +650,10 @@ function scoreLiveOpportunity(
   };
 }
 
+/**
+ * Fetch live hackathons and competitions from public feeds and score them
+ * for skill-alignment with the student's active track.
+ */
 export async function fetchLiveOpportunities(
   track: CareerTrack,
   learnedSkills: Record<string, number>,

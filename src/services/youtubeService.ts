@@ -24,6 +24,7 @@ interface YouTubeSearchResponse {
   items?: YouTubeSearchItem[];
 }
 
+/** Build a sanitized YouTube search URL for role exploration without requiring an API key. */
 export function buildYouTubeSearchUrl(query: string): string {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query.trim())}`;
 }
@@ -37,6 +38,7 @@ function decodeHtmlEntities(input: string): string {
     .replace(/&gt;/g, '>');
 }
 
+/** Generate the 3 structured zero-key YouTube exploration cards for a career track. */
 export function getDefaultRoleYouTubeVideos(track: CareerTrack): RoleVideoGuide[] {
   const queries = track.youtubeQueries;
   return [

@@ -745,6 +745,10 @@ function getEffectiveGeminiKey(state: CareerOSState): string {
   return state.geminiApiKey.trim() || envKey?.trim() || '';
 }
 
+/**
+ * Query the AI Career Agent using Gemini API when configured, or the deterministic
+ * local CareerOS engine in demo/offline mode.
+ */
 export async function askCareerAgent(
   prompt: string,
   state: CareerOSState
@@ -797,6 +801,10 @@ export async function askCareerAgent(
   }
 }
 
+/**
+ * Score and provide constructive feedback on a student's mock interview response
+ * for a given job listing.
+ */
 export async function evaluateMockInterviewAnswer(
   job: JobListing,
   question: string,
@@ -873,6 +881,10 @@ Return JSON: { "score": <number 1-100>, "feedback": "<2-3 crisp sentences evalua
   };
 }
 
+/**
+ * Generate a tailored executive resume/LinkedIn summary from the student's active track,
+ * completed projects, and mastered skills.
+ */
 export async function tailorSummaryWithGemini(
   state: CareerOSState
 ): Promise<{ summary: string; usedGemini: boolean }> {

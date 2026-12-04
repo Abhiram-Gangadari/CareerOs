@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Bot,
   CheckCircle2,
@@ -27,6 +27,17 @@ export const TopStatusBar: React.FC = () => {
 
   const [showKeyModal, setShowKeyModal] = useState(false);
   const [keyDraft, setKeyDraft] = useState(state.geminiApiKey);
+
+  useEffect(() => {
+    if (!showKeyModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowKeyModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showKeyModal]);
 
   const track = getActiveTrack(state);
   const readiness = calculateReadinessScore(state);
@@ -160,19 +171,22 @@ export const TopStatusBar: React.FC = () => {
 
           {/* Agent Drawer Toggle */}
           <button
+            type="button"
             onClick={toggleAgentDrawer}
+            aria-expanded={state.agentOpen}
+            aria-label={state.agentOpen ? 'Close AI Career Agent' : 'Open AI Career Agent'}
             className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
               state.agentOpen
                 ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm shadow-indigo-500/30'
                 : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-indigo-500/50'
             }`}
           >
-            <Bot className="w-4 h-4" />
+            <Bot className="w-4 h-4" aria-hidden="true" />
             <span className="hidden lg:inline">AI Agent</span>
             {state.agentOpen ? (
-              <PanelRightClose className="w-3.5 h-3.5 opacity-80" />
+              <PanelRightClose className="w-3.5 h-3.5 opacity-80" aria-hidden="true" />
             ) : (
-              <PanelRightOpen className="w-3.5 h-3.5 opacity-80" />
+              <PanelRightOpen className="w-3.5 h-3.5 opacity-80" aria-hidden="true" />
             )}
           </button>
         </div>
@@ -180,16 +194,26 @@ export const TopStatusBar: React.FC = () => {
 
       {/* Gemini API Key Modal */}
       {showKeyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="gemini-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+        >
           <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-2xl p-5">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <KeyRound className="w-5 h-5 text-indigo-500" />
-                <h3 className="font-display font-bold text-base text-slate-900 dark:text-white">
+                <KeyRound className="w-5 h-5 text-indigo-500" aria-hidden="true" />
+                <h3
+                  id="gemini-modal-title"
+                  className="font-display font-bold text-base text-slate-900 dark:text-white"
+                >
                   Google Gemini Integration
                 </h3>
               </div>
               <button
+                type="button"
+                aria-label="Close Gemini API settings"
                 onClick={() => setShowKeyModal(false)}
                 className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
               >
@@ -204,6 +228,7 @@ export const TopStatusBar: React.FC = () => {
             <form onSubmit={saveKey} className="space-y-3">
               <input
                 type="password"
+                aria-label="Google Gemini API Key"
                 value={keyDraft}
                 onChange={(e) => setKeyDraft(e.target.value)}
                 placeholder="AIzaSy... (leave blank for Demo Mode)"

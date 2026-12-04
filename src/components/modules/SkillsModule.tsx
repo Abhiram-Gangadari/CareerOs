@@ -26,6 +26,7 @@ import {
 import { useCareerOS } from '../../context/CareerOSContext';
 import { buildYouTubeSearchUrl } from '../../services/youtubeService';
 import { calculateReadinessScore, getActiveTrack } from '../../utils/calculations';
+import { toSafeExternalUrl } from '../../utils/security';
 import { RoleYouTubeSection } from '../ui/RoleYouTubeSection';
 
 export const SkillsModule: React.FC = () => {
@@ -261,7 +262,14 @@ export const SkillsModule: React.FC = () => {
                         Target: {skill.targetLevel}% (-{skill.gap}%)
                       </span>
                     </div>
-                    <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden relative">
+                    <div
+                      role="progressbar"
+                      aria-valuenow={skill.current}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label={`${skill.name} proficiency`}
+                      className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden relative"
+                    >
                       <div
                         className="h-full bg-amber-500 rounded-full transition-all duration-500"
                         style={{ width: `${skill.current}%` }}
@@ -278,9 +286,9 @@ export const SkillsModule: React.FC = () => {
                   {skill.resources.map((res) => (
                     <a
                       key={res.id}
-                      href={res.url}
+                      href={toSafeExternalUrl(res.url)}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 hover:border-indigo-500/40 transition-colors group"
                     >
                       <div className="min-w-0">
@@ -345,7 +353,9 @@ export const SkillsModule: React.FC = () => {
                   </p>
                 </div>
                 <button
+                  type="button"
                   onClick={() => markSkillLearned(skill.name, skill.targetLevel)}
+                  aria-label={`Toggle ${skill.name} learned status`}
                   title="Toggle skill status"
                   className="text-emerald-500 hover:text-rose-500 transition-colors cursor-pointer shrink-0"
                 >

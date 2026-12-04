@@ -34,6 +34,7 @@ import { ProgressRing } from '../ui/ProgressRing';
 import { RoleImage } from '../ui/RoleImage';
 import { RoleYouTubeSection } from '../ui/RoleYouTubeSection';
 import { SourceBadge } from '../ui/SourceBadge';
+import { sanitizeText } from '../../utils/security';
 
 const CATEGORY_FILTERS: ('All' | TrackCategory)[] = [
   'All',
@@ -363,26 +364,33 @@ export const DiscoverModule: React.FC = () => {
 
   // ESCO Role Detail Drawer State
   const [detailTrackId, setDetailTrackId] = useState<string | null>(null);
-  const [escoResult, setEscoResult] =
-    useState<ApiResult<EscoOccupationData> | null>(null);
-  const [escoLoading, setEscoLoading] = useState(false);
+  const [escoState, setEscoState] = useState<{
+    trackId: string;
+    result: ApiResult<EscoOccupationData>;
+  } | null>(null);
+  const [escoRefreshing, setEscoRefreshing] = useState(false);
 
   const detailTrack = useMemo(
     () => state.tracks.find((t) => t.id === detailTrackId) || null,
     [state.tracks, detailTrackId]
   );
 
+  const escoResult =
+    detailTrack && escoState?.trackId === detailTrack.id
+      ? escoState.result
+      : null;
+  const escoLoading =
+    Boolean(detailTrack) &&
+    (escoRefreshing || !escoState || escoState.trackId !== detailTrack?.id);
+
   useEffect(() => {
     if (!detailTrack) {
-      setEscoResult(null);
       return;
     }
     let active = true;
-    setEscoLoading(true);
     fetchEscoOccupation(detailTrack).then((res) => {
       if (active) {
-        setEscoResult(res);
-        setEscoLoading(false);
+        setEscoState({ trackId: detailTrack.id, result: res });
       }
     });
     return () => {
@@ -390,12 +398,27 @@ export const DiscoverModule: React.FC = () => {
     };
   }, [detailTrack]);
 
+  useEffect(() => {
+    if (!modalOpen && !detailTrackId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (detailTrackId) {
+          setDetailTrackId(null);
+        } else if (modalOpen) {
+          setModalOpen(false);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [modalOpen, detailTrackId]);
+
   const handleRefreshEsco = () => {
     if (!detailTrack) return;
-    setEscoLoading(true);
+    setEscoRefreshing(true);
     fetchEscoOccupation(detailTrack, true).then((res) => {
-      setEscoResult(res);
-      setEscoLoading(false);
+      setEscoState({ trackId: detailTrack.id, result: res });
+      setEscoRefreshing(false);
     });
   };
 
@@ -472,7 +495,7 @@ export const DiscoverModule: React.FC = () => {
   };
 
   const handleAddCustomSkill = () => {
-    const clean = customSkillInput.trim();
+    const clean = sanitizeText(customSkillInput).trim();
     if (!clean) return;
     setSkillsDraft((prev) => {
       if (prev.some((s) => s.name.toLowerCase() === clean.toLowerCase())) {
@@ -636,6 +659,7 @@ export const DiscoverModule: React.FC = () => {
             </div>
             <input
               type="range"
+              aria-label="Weekly build pace in hours per week"
               min={5}
               max={35}
               value={state.profile.weeklyHours}
@@ -671,7 +695,14 @@ export const DiscoverModule: React.FC = () => {
                       {val}
                     </span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                  <div
+                    role="progressbar"
+                    aria-valuenow={Math.min(100, val)}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label={`${axis.label} aptitude score`}
+                    className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden"
+                  >
                     <div
                       className={`h-full rounded-full ${axis.color} transition-all duration-500`}
                       style={{ width: `${Math.min(100, val)}%` }}
@@ -689,7 +720,7 @@ export const DiscoverModule: React.FC = () => {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Career Discovery Assessment"
+          aria-labelledby="discovery-modal-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-xs p-4"
         >
           <div className="w-full max-w-3xl max-h-[90vh] rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
@@ -700,7 +731,10 @@ export const DiscoverModule: React.FC = () => {
                   <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                     Step {step} of 4 · Career Discovery Test
                   </span>
-                  <h3 className="font-display font-bold text-lg text-slate-900 dark:text-white">
+                  <h3
+                    id="discovery-modal-title"
+                    className="font-display font-bold text-lg text-slate-900 dark:text-white"
+                  >
                     {step === 1 && 'Academic Background & Pace'}
                     {step === 2 && 'Domain Curiosity Explorer'}
                     {step === 3 && 'Current Skills Inventory'}
@@ -767,9 +801,9 @@ export const DiscoverModule: React.FC = () => {
               {step === 1 && (
                 <div className="space-y-5">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-900 dark:text-white mb-2">
+                    <span className="block text-xs font-semibold text-slate-900 dark:text-white mb-2">
                       Degree / Academic Stream
-                    </label>
+                    </span>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       {DEGREE_OPTIONS.map((deg) => (
                         <button
@@ -789,9 +823,9 @@ export const DiscoverModule: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-900 dark:text-white mb-2">
+                    <span className="block text-xs font-semibold text-slate-900 dark:text-white mb-2">
                       Year / Experience Level
-                    </label>
+                    </span>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       {EXPERIENCE_OPTIONS.map((exp) => (
                         <button
@@ -825,6 +859,7 @@ export const DiscoverModule: React.FC = () => {
                       max={35}
                       value={hoursDraft}
                       onChange={(e) => setHoursDraft(Number(e.target.value))}
+                      aria-label="Weekly study and build pace in hours per week"
                       className="w-full accent-indigo-600 cursor-pointer"
                     />
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
@@ -909,9 +944,10 @@ export const DiscoverModule: React.FC = () => {
                   {/* Search + Category Filter + Custom Skill Input */}
                   <div className="flex flex-col sm:flex-row gap-2">
                     <div className="relative flex-1">
-                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
                       <input
                         type="text"
+                        aria-label="Search Tech and Non-Tech skills"
                         value={skillSearch}
                         onChange={(e) => setSkillSearch(e.target.value)}
                         placeholder="Search Tech & Non-Tech skills (e.g. React, Excel, SEO, SQL)..."
@@ -940,6 +976,7 @@ export const DiscoverModule: React.FC = () => {
                   <div className="flex gap-2">
                     <input
                       type="text"
+                      aria-label="Add custom skill"
                       value={customSkillInput}
                       onChange={(e) => setCustomSkillInput(e.target.value)}
                       onKeyDown={(e) => {
@@ -1391,7 +1428,7 @@ export const DiscoverModule: React.FC = () => {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`${detailTrack.title} Details`}
+          aria-labelledby="role-detail-title"
           className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs"
         >
           <div className="w-full max-w-xl h-full bg-white dark:bg-[#0F172A] border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
@@ -1421,7 +1458,10 @@ export const DiscoverModule: React.FC = () => {
                     </button>
                   </div>
                   <div>
-                    <h3 className="font-display font-bold text-xl text-white drop-shadow-xs">
+                    <h3
+                      id="role-detail-title"
+                      className="font-display font-bold text-xl text-white drop-shadow-xs"
+                    >
                       {detailTrack.title}
                     </h3>
                     <p className="text-xs text-slate-200 mt-0.5">

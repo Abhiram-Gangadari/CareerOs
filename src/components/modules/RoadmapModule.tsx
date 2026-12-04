@@ -105,7 +105,14 @@ export const RoadmapModule: React.FC = () => {
                 Overall Readiness: {readiness.overall}%
               </span>
             </div>
-            <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+            <div
+              role="progressbar"
+              aria-valuenow={readiness.roadmapScore}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Roadmap path completion"
+              className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
+            >
               <div
                 className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-500 transition-all duration-500"
                 style={{ width: `${Math.max(6, readiness.roadmapScore)}%` }}
@@ -131,7 +138,13 @@ export const RoadmapModule: React.FC = () => {
             <div key={node.id} className="relative">
               {/* Node Connector Marker */}
               <button
+                type="button"
                 onClick={() => toggleMilestone(node.id)}
+                aria-label={
+                  isCompleted
+                    ? `Mark ${node.title} as in progress`
+                    : `Check off ${node.title}`
+                }
                 title={
                   isCompleted ? 'Mark as in progress' : 'Check off milestone'
                 }

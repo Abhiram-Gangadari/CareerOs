@@ -7,8 +7,12 @@ interface ProgressRingProps {
   className?: string;
   showLabel?: boolean;
   colorClass?: string;
+  ariaLabel?: string;
 }
 
+/**
+ * Accessible circular SVG progress indicator with ARIA progressbar semantics.
+ */
 export const ProgressRing: React.FC<ProgressRingProps> = ({
   value,
   size = 44,
@@ -16,6 +20,7 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
   className = '',
   showLabel = true,
   colorClass = 'text-indigo-500 dark:text-indigo-400',
+  ariaLabel,
 }) => {
   const clamped = Math.max(0, Math.min(100, value));
   const radius = (size - strokeWidth) / 2;
@@ -24,10 +29,15 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
 
   return (
     <div
+      role="progressbar"
+      aria-valuenow={clamped}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label={ariaLabel || `${clamped}% progress`}
       className={`relative inline-flex items-center justify-center shrink-0 ${className}`}
       style={{ width: size, height: size }}
     >
-      <svg width={size} height={size} className="-rotate-90">
+      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
         <circle
           cx={size / 2}
           cy={size / 2}

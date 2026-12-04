@@ -5,6 +5,7 @@ import {
   getRoleYouTubeVideos,
 } from '../../services/youtubeService';
 import type { CareerTrack, RoleVideoGuide } from '../../types/careeros';
+import { toSafeExternalUrl } from '../../utils/security';
 
 interface RoleYouTubeSectionProps {
   track: CareerTrack;
@@ -15,17 +16,22 @@ export const RoleYouTubeSection: React.FC<RoleYouTubeSectionProps> = ({
   track,
   layout = 'stacked',
 }) => {
-  const [videos, setVideos] = useState<RoleVideoGuide[]>(() =>
-    getDefaultRoleYouTubeVideos(track)
-  );
+  const [resolvedState, setResolvedState] = useState<{
+    trackId: string;
+    videos: RoleVideoGuide[];
+  } | null>(null);
+
+  const videos =
+    resolvedState?.trackId === track.id
+      ? resolvedState.videos
+      : getDefaultRoleYouTubeVideos(track);
 
   useEffect(() => {
     let active = true;
-    setVideos(getDefaultRoleYouTubeVideos(track));
 
     getRoleYouTubeVideos(track).then((resolved) => {
       if (active) {
-        setVideos(resolved);
+        setResolvedState({ trackId: track.id, videos: resolved });
       }
     });
 
@@ -66,7 +72,7 @@ export const RoleYouTubeSection: React.FC<RoleYouTubeSectionProps> = ({
         {videos.map((video) => (
           <a
             key={video.id}
-            href={video.url}
+            href={toSafeExternalUrl(video.url)}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center justify-between gap-2.5 p-2 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 hover:border-rose-500/45 transition-colors group"

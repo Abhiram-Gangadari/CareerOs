@@ -28,6 +28,7 @@ import {
   calculateReadinessScore,
   getActiveTrack,
 } from '../../utils/calculations';
+import { sanitizeText, toSafeExternalUrl } from '../../utils/security';
 import { ProgressRing } from '../ui/ProgressRing';
 import { SourceBadge } from '../ui/SourceBadge';
 
@@ -44,31 +45,35 @@ export const JobsModule: React.FC = () => {
   const [showAllLive, setShowAllLive] = useState(false);
 
   // Live API Jobs State (Remotive + Arbeitnow)
-  const [liveJobsResult, setLiveJobsResult] =
-    useState<ApiResult<LiveJobItem[]> | null>(null);
-  const [liveLoading, setLiveLoading] = useState(true);
+  const [liveJobsState, setLiveJobsState] = useState<{
+    key: string;
+    result: ApiResult<LiveJobItem[]>;
+  } | null>(null);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
 
   const activeTrack = getActiveTrack(state);
+  const liveFetchKey = `${activeTrack.id}:${JSON.stringify(state.learnedSkills)}`;
+  const liveJobsResult =
+    liveJobsState?.key === liveFetchKey ? liveJobsState.result : null;
+  const liveLoading = manualRefreshing || !liveJobsResult;
 
   useEffect(() => {
     let active = true;
-    setLiveLoading(true);
     fetchLiveJobs(activeTrack, state.learnedSkills).then((res) => {
       if (active) {
-        setLiveJobsResult(res);
-        setLiveLoading(false);
+        setLiveJobsState({ key: liveFetchKey, result: res });
       }
     });
     return () => {
       active = false;
     };
-  }, [activeTrack, state.learnedSkills]);
+  }, [activeTrack, state.learnedSkills, liveFetchKey]);
 
   const handleRefreshLiveJobs = () => {
-    setLiveLoading(true);
+    setManualRefreshing(true);
     fetchLiveJobs(activeTrack, state.learnedSkills, true).then((res) => {
-      setLiveJobsResult(res);
-      setLiveLoading(false);
+      setLiveJobsState({ key: liveFetchKey, result: res });
+      setManualRefreshing(false);
     });
   };
 
@@ -118,7 +123,7 @@ export const JobsModule: React.FC = () => {
       const res = await evaluateMockInterviewAnswer(
         interviewJob,
         q,
-        answerText,
+        sanitizeText(answerText),
         state
       );
       setEvalResult(res);
@@ -279,13 +284,13 @@ export const JobsModule: React.FC = () => {
                         {item.salaryOrStipend}
                       </span>
                       <a
-                        href={item.url}
+                        href={toSafeExternalUrl(item.url)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shrink-0"
                       >
                         Apply Live
-                        <ExternalLink className="w-3 h-3" />
+                        <ExternalLink className="w-3 h-3" aria-hidden="true" />
                       </a>
                     </div>
                   </div>
@@ -302,7 +307,7 @@ export const JobsModule: React.FC = () => {
           <div className="flex items-start justify-between gap-4 mb-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
-                <MessageSquareCode className="w-5 h-5" />
+                <MessageSquareCode className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
                 <span className="text-[11px] font-mono uppercase tracking-wider font-bold text-indigo-600 dark:text-indigo-400">
@@ -317,6 +322,8 @@ export const JobsModule: React.FC = () => {
             </div>
 
             <button
+              type="button"
+              aria-label="Close mock interview prep"
               onClick={() => setActiveMockInterviewJobId(null)}
               className="p-1.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-rose-500 cursor-pointer"
             >
@@ -341,6 +348,7 @@ export const JobsModule: React.FC = () => {
 
           <form onSubmit={handleEvaluate} className="space-y-3">
             <textarea
+              aria-label="Mock interview answer"
               rows={4}
               value={answerText}
               onChange={(e) => setAnswerText(e.target.value)}

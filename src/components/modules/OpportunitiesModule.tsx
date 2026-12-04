@@ -16,6 +16,7 @@ import {
   type LiveOpportunityItem,
 } from '../../services/externalApiService';
 import { getActiveTrack } from '../../utils/calculations';
+import { toSafeExternalUrl } from '../../utils/security';
 import { SourceBadge } from '../ui/SourceBadge';
 
 export const OpportunitiesModule: React.FC = () => {
@@ -29,33 +30,36 @@ export const OpportunitiesModule: React.FC = () => {
   const [trackFilter, setTrackFilter] = useState<'track' | 'all' | 'saved'>('track');
   const [levelFilter, setLevelFilter] = useState<'All' | 'Beginner' | 'Intermediate' | 'Advanced'>('All');
 
-  const [liveResult, setLiveResult] =
-    useState<ApiResult<LiveOpportunityItem[]> | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [liveState, setLiveState] = useState<{
+    key: string;
+    result: ApiResult<LiveOpportunityItem[]>;
+  } | null>(null);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
   const [localSaved, setLocalSaved] = useState<Record<string, boolean>>({});
   const [localApplied, setLocalApplied] = useState<Record<string, boolean>>({});
 
   const track = getActiveTrack(state);
+  const liveFetchKey = `${track.id}:${JSON.stringify(state.learnedSkills)}`;
+  const liveResult = liveState?.key === liveFetchKey ? liveState.result : null;
+  const loading = manualRefreshing || !liveResult;
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
     fetchLiveOpportunities(track, state.learnedSkills).then((res) => {
       if (active) {
-        setLiveResult(res);
-        setLoading(false);
+        setLiveState({ key: liveFetchKey, result: res });
       }
     });
     return () => {
       active = false;
     };
-  }, [track, state.learnedSkills]);
+  }, [track, state.learnedSkills, liveFetchKey]);
 
   const handleRefresh = () => {
-    setLoading(true);
+    setManualRefreshing(true);
     fetchLiveOpportunities(track, state.learnedSkills, true).then((res) => {
-      setLiveResult(res);
-      setLoading(false);
+      setLiveState({ key: liveFetchKey, result: res });
+      setManualRefreshing(false);
     });
   };
 
@@ -290,7 +294,7 @@ export const OpportunitiesModule: React.FC = () => {
 
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
                 <a
-                  href={opp.url}
+                  href={toSafeExternalUrl(opp.url)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-indigo-500"
